@@ -38,5 +38,11 @@ ourDataPath.mkdir(exist_ok=True)
 # PREPARE LINE CHART
 lineChartPositionColumns = ["cell_line", "field", "track_id", "frame_t", "position_x_t", "position_y_t"]
 lineChartPosition = cells[lineChartPositionColumns]
-print(lineChartPosition.head())
 
+
+# Export the data that was prepared
+cellAVG.to_csv(dataPath / "cell_averages.csv", index = False)
+tracks.to_csv(dataPath / "tracks.csv", index = False)
+lineChartPosition.to_csv(dataPath / "positions.csv", index = False)
+
+print("Completed!")
