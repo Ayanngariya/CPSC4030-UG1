@@ -27,5 +27,16 @@ threeColumnGroup = ["cell_line", "field", "track_id"]
 # Aggergate values ; count distinct frames, get mean displacement, show avg # of rows in each group.
 tracks = cells.groupby(threeColumnGroup, as_index = False).agg(duration_frames = ("frame_t", "nunique"), avg_displacement=("DISPLACEMENT", "mean"), observations = ("cell_id", "size"))
 
-# Start preparing bar chart
+# PREPARE BAR CHART
 cellAVG = cells.groupby("cell_line", as_index = False).agg(avg_displacement=("DISPLACEMENT", "mean"))
+
+# Make a folder for our data
+ourDataPath = Path("data/processed")
+# Need exist_ok too prevent errors of folder/ dir existing
+ourDataPath.mkdir(exist_ok=True)
+
+# PREPARE LINE CHART
+lineChartPositionColumns = ["cell_line", "field", "track_id", "frame_t", "position_x_t", "position_y_t"]
+lineChartPosition = cells[lineChartPositionColumns]
+print(lineChartPosition.head())
+
