@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cell Behavior Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+
+    <h1>Cell Behavior Dashboard</h1>
+
+    <div class="topCharts">
+        <div class="chart">
+            <h2>Average Displacement by Cell Line</h2>
+            <div id="barChart"></div>
+        </div>
+
+        <div class="chart">
+            <h2>Track Duration vs Displacement</h2>
+            <div id="scatterPlot"></div>
+        </div>
+    </div>
+
+    <div class="chart">
+        <h2>Selected Track Position</h2>
+        <div id="lineChart"></div>
+    </div>
+
+    <script src="main.js"></script>
+</body>
+</html>
