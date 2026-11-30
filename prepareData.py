@@ -41,7 +41,7 @@ lineChartPosition = cells[lineChartPositionColumns]
 
 
 # Export the data that was prepared
-cellAVG.to_csv(ourDataPathataPath / "cell_averages.csv", index = False)
+cellAVG.to_csv(ourDataPath / "cell_averages.csv", index = False)
 tracks.to_csv(ourDataPath / "tracks.csv", index = False)
 lineChartPosition.to_csv(ourDataPath / "positions.csv", index = False)
 
