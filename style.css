@@ -10,19 +10,19 @@ body {
 
 h1 {
     text-align: center;
-    margin: 5px;
+    margin: 3px;
 }
 
 p {
     text-align: center;
-    margin: 5px;
+    margin: 2px;
     color: #526174;
     font-size: 14px;
 }
 
 .topCharts {
     display: flex;
-    flex: 1;
+    flex: 1.25;
     min-height: 0;
 }
 
@@ -30,7 +30,7 @@ p {
     background-color: white;
     border: 1px solid #d0d8e2;
     border-radius: 6px;
-    padding: 10px;
+    padding: 8px;
     margin: 5px;
     flex: 1;
     min-width: 0;
@@ -62,4 +62,43 @@ svg {
 
 rect, circle {
     cursor: pointer;
+}
+
+.controls, .branchControls {
+    text-align: center;
+    font-size: 13px;
+    margin: 3px;
+}
+
+select {
+    max-width: 95%;
+    margin: 0 5px;
+    font: inherit;
+}
+
+#scatterPlot p, #lineChart p {
+    font-size: 12px;
+    margin: 1px;
+}
+
+@media (max-width: 700px), (max-height: 550px) {
+    body { height: auto; }
+    .topCharts { flex-wrap: wrap; }
+    .topCharts .chart { min-width: 270px; }
+    svg { height: auto; flex: none; }
+}
+
+button {
+    font: inherit;
+    margin: 0 3px;
+    cursor: pointer;
+}
+
+.controls a {
+    color: #315d86;
+    margin-left: 8px;
+}
+
+svg .tick text {
+    font-size: 12px;
 }
