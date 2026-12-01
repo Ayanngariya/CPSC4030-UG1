@@ -1,50 +1,65 @@
 body {
     font-family: Arial, sans-serif;
-    margin: 20px;
+    margin: 10px;
+    height: calc(100vh - 20px);
+    display: flex;
+    flex-direction: column;
+    background-color: #eef2f5;
+    color: #24364b;
 }
 
 h1 {
     text-align: center;
+    margin: 5px;
+}
+
+p {
+    text-align: center;
+    margin: 5px;
+    color: #526174;
+    font-size: 14px;
 }
 
 .topCharts {
     display: flex;
+    flex: 1;
+    min-height: 0;
 }
 
 .chart {
-    border: 1px solid black;
+    background-color: white;
+    border: 1px solid #d0d8e2;
+    border-radius: 6px;
     padding: 10px;
     margin: 5px;
     flex: 1;
     min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 h2 {
     text-align: center;
     font-size: 18px;
-}
-
-svg {
-    max-width: 100%;
-    height: auto;
+    margin: 5px;
 }
 
 #barChart, #scatterPlot, #lineChart {
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
 }
 
-
-p {
-    text-align: center;
+svg {
+    width: 100%;
+    height: 0;
+    min-height: 0;
+    flex: 1;
 }
 
 rect, circle {
     cursor: pointer;
-}
-#barChart svg, #scatterPlot svg {
-    width: 100%;
-}
-
-#lineChart svg {
-    width: 75%;
 }
