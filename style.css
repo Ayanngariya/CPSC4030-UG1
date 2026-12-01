@@ -32,3 +32,19 @@ svg {
 #barChart, #scatterPlot, #lineChart {
     text-align: center;
 }
+
+
+p {
+    text-align: center;
+}
+
+rect, circle {
+    cursor: pointer;
+}
+#barChart svg, #scatterPlot svg {
+    width: 100%;
+}
+
+#lineChart svg {
+    width: 75%;
+}
