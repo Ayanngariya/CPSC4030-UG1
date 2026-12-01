@@ -123,14 +123,22 @@ function drawScatterPlot() {
         .append("circle")
         .attr("cx", d => xScale(d.duration_frames))
         .attr("cy", d => yScale(d.avg_displacement))
-        .attr("r", 2.5)
+        .attr("r", d => d === selectedTrack ? 5 : 2.5)
         .attr("fill", d => d === selectedTrack ? "darkorange" : "steelblue")
-        .attr("opacity", 0.5)
+        .attr("opacity", d => d === selectedTrack ? 1 : 0.5)
         .on("click", function(event, d) {
             selectedTrack = d;
 
-            svg.selectAll("circle").attr("fill", "steelblue");
-            d3.select(this).attr("fill", "darkorange");
+            svg.selectAll("circle")
+                .attr("fill", "steelblue")
+                .attr("r", 2.5)
+                .attr("opacity", 0.5);
+
+            d3.select(this)
+                .attr("fill", "darkorange")
+                .attr("r", 5)
+                .attr("opacity", 1)
+                .raise();
 
             drawLineChart(d);
         })
@@ -138,6 +146,10 @@ function drawScatterPlot() {
         .text(d => `${d.cell_line} / ${d.field} / Track ${d.track_id}
 Frames: ${d.duration_frames}
 Mean displacement: ${d.avg_displacement.toFixed(2)}`);
+
+    svg.selectAll("circle")
+        .filter(d => d === selectedTrack)
+        .raise();
 
     // Draw axes
     svg.append("g")
