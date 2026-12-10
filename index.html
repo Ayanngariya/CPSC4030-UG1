@@ -5,41 +5,56 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cell Behavior Dashboard</title>
+
     <link rel="stylesheet" href="style.css">
+
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3-hexbin@0.2.2/build/d3-hexbin.min.js"></script>
 </head>
+
 <body>
-    <h1>Cell Behavior Dashboard</h1>
+    <header>
+        <h1>Cell Behavior Dashboard</h1>
 
-    <p>
-        4 cell lines | 25 recording fields |
-        229,890 observations | 3,230 tracks
-    </p>
+        <p>
+            4 cell lines | 25 recording fields |
+            229,890 observations | 3,230 tracks
+        </p>
 
-    <p>
-        Click a bar to filter. Darker bins contain more tracks.
-        Click a bin, then a point, or choose a track.
-    </p>
+        <p>
+            Click a bar to filter. Darker bins contain more tracks.
+            Click a bin, then a point, or choose a track.
+        </p>
 
-    <div class="controls">
-        <button id="reset" disabled>Reset</button>
-        <button id="example" disabled>Show Milestone 2 example</button>
-        <a href="demo.html">Project screencast</a>
-    </div>
+        <div class="controls">
+            <button id="reset" disabled>Reset</button>
 
-    <div class="topCharts">
-        <div class="chart">
+            <button id="example" disabled>
+                Show Milestone 2 example
+            </button>
+
+            <a href="demo.html">Project screencast</a>
+        </div>
+    </header>
+
+    <main class="dashboard">
+
+        <!-- GRAPH 1 -->
+
+        <section class="chart">
             <h2>Average Displacement by Cell Line</h2>
 
-            <div id="barChart"></div>
+            <div id="barChart" class="plot"></div>
 
             <p id="barFinding" class="finding">
                 Loading movement comparison...
             </p>
-        </div>
+        </section>
 
-        <div class="chart">
+
+        <!-- GRAPH 2 -->
+
+        <section class="chart">
             <h2>Track Duration vs Displacement</h2>
 
             <div class="controls">
@@ -68,29 +83,70 @@
                 </button>
             </div>
 
-            <div id="scatterPlot">
+            <div id="scatterPlot" class="plot">
                 <p>Loading tracks...</p>
             </div>
+
+            <p id="scatterStats" class="stats"></p>
+
+            <p id="fieldStats" class="stats"></p>
 
             <p id="densityFinding" class="finding">
                 Loading track patterns...
             </p>
-        </div>
-    </div>
+        </section>
 
-    <div class="chart">
-        <h2>Selected Track Position</h2>
 
-        <div class="controls">
-            <label for="trackSelect">Track:</label>
+        <!-- GRAPH 3 -->
 
-            <select id="trackSelect" disabled>
-                <option value="">Select a track</option>
-            </select>
-        </div>
+        <section class="chart">
+            <h2>Selected Track Position</h2>
 
-        <div id="lineChart"></div>
-    </div>
+            <div class="controls">
+                <label for="trackSelect">Track:</label>
+
+                <select id="trackSelect" disabled>
+                    <option value="">Select a track</option>
+                </select>
+            </div>
+
+            <div id="branchControls" class="controls"></div>
+
+            <div id="lineChart" class="plot">
+                <p>Select a track to inspect its movement.</p>
+            </div>
+
+            <p id="trackStats" class="stats"></p>
+
+            <p id="positionStats" class="stats"></p>
+
+            <p id="trackFinding" class="finding">
+                Select a track to compare its movement.
+            </p>
+        </section>
+
+
+        <!-- GRAPH 4 -->
+
+        <section class="chart">
+            <h2>Cell Count Over Time</h2>
+
+            <p id="countScope" class="stats">
+                All cell lines and recording fields
+            </p>
+
+            <div id="countChart" class="plot">
+                <p>Loading cell counts...</p>
+            </div>
+
+            <p id="countStats" class="stats"></p>
+
+            <p id="countFinding" class="finding">
+                Loading population patterns...
+            </p>
+        </section>
+
+    </main>
 
     <script src="main.js"></script>
 </body>

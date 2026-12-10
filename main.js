@@ -1,217 +1,32 @@
 
-// GRAPH 1: Average displacement by cell line
-
-function drawBarChart(data) {
-    const width = 500;
-    const height = 260;
-
-    const svg = d3.select("#barChart")
-        .append("svg")
-        .attr("width", width)
-        .attr("height", height)
-        .attr("viewBox", `0 0 ${width} ${height}`);
-
-    const xScale = d3.scaleLinear()
-        .domain([0, d3.max(data, d => d.avg_displacement)])
-        .range([110, 460])
-        .nice();
-
-    const yScale = d3.scaleBand()
-        .domain(data.map(d => d.cell_line))
-        .range([10, 210])
-        .padding(0.2);
-
-    svg.selectAll("rect")
-        .data(data)
-        .enter()
-        .append("rect")
-        .attr("x", xScale(0))
-        .attr("y", d => yScale(d.cell_line))
-        .attr("width", d => xScale(d.avg_displacement) - xScale(0))
-        .attr("height", yScale.bandwidth())
-        .attr("fill", "steelblue")
-        .on("click", function(event, d) {
-            filterCellLine(d.cell_line);
-        })
-        .append("title")
-        .text(d => `${d.cell_line}: ${d.avg_displacement.toFixed(2)} pixels/step`);
-
-    svg.append("g")
-        .attr("transform", "translate(0, 210)")
-        .call(d3.axisBottom(xScale));
-
-    svg.append("g")
-        .attr("transform", "translate(110, 0)")
-        .call(d3.axisLeft(yScale));
-
-    svg.append("text")
-        .attr("x", 285)
-        .attr("y", 250)
-        .attr("text-anchor", "middle")
-        .text("Average displacement (pixels per step)");
-}
-
-
-// Store data and current selections
+// Store the processed data
 
 let allTracks = [];
 let allPositions = [];
 let allFields = [];
 let cellAverages = [];
 
+let fieldCellCounts = new Map();
+
+
+// Current dashboard selections
+
 let selectedTrack = null;
 let selectedCellLine = null;
 let selectedField = "";
+
 let durationScale = "log";
 let chartView = "heatmap";
 let selectedBin = null;
 
 
-// Load processed CSV files
-
-Promise.all([
-    d3.csv("data/processed/tracks.csv", d3.autoType),
-    d3.csv("data/processed/positions.csv", d3.autoType),
-    d3.csv("data/processed/field_stats.csv", d3.autoType),
-    d3.csv("data/processed/cell_averages.csv", d3.autoType)
-]).then(function(data) {
-    allTracks = data[0];
-    allPositions = data[1];
-    allFields = data[2];
-    cellAverages = data[3];
-
-    drawBarChart(cellAverages);
-    showBarFinding();
-
-    d3.selectAll(
-        "#fieldSelect, #scaleSelect, #viewSelect, #trackSelect, #reset, #example"
-    ).property("disabled", false);
-
-    selectedTrack = allTracks.find(d =>
-        d.cell_line === "MCF10A" &&
-        d.field === "FLD_111" &&
-        d.track_id === 633
-    );
-
-    updateFieldOptions();
-    drawScatterPlot();
-
-    if (selectedTrack) {
-        drawLineChart(selectedTrack);
-    }
-}).catch(error => {
-    console.error(error);
-
-    d3.select("#scatterPlot")
-        .text("Could not load processed data. Run prepareData.py and refresh.");
-
-    d3.select("#barFinding")
-        .text("Movement comparison unavailable.");
-
-    d3.select("#densityFinding")
-        .text("Track patterns unavailable.");
-});
-
-
-// Format values without treating missing data as zero
+// Helper functions
 
 function formatValue(value) {
-    return Number.isFinite(value) ? value.toFixed(2) : "N/A";
+    return Number.isFinite(value)
+        ? value.toFixed(2)
+        : "N/A";
 }
-
-
-// Finding for graph 1
-
-function showBarFinding() {
-    const ranked = cellAverages
-        .filter(d => Number.isFinite(d.avg_displacement))
-        .slice()
-        .sort((a, b) => b.avg_displacement - a.avg_displacement);
-
-    if (!ranked.length) {
-        d3.select("#barFinding")
-            .text("No valid displacement data.");
-        return;
-    }
-
-    const high = ranked[0];
-    const low = ranked[ranked.length - 1];
-
-    const ratio = low.avg_displacement > 0
-        ? ` (${(high.avg_displacement / low.avg_displacement).toFixed(2)} times as much)`
-        : "";
-
-    d3.select("#barFinding")
-        .text(
-            `Finding: ${high.cell_line} has the highest observed mean ` +
-            `(${formatValue(high.avg_displacement)} px/step) and ` +
-            `${low.cell_line} the lowest ` +
-            `(${formatValue(low.avg_displacement)} px/step)${ratio}. ` +
-            `This gives biologists a baseline for comparing movement across cell lines.`
-        );
-}
-
-
-// Finding for graph 2
-
-function showDensityFinding(data, isBin) {
-    if (!data.length) {
-        d3.select("#densityFinding")
-            .text("No tracks with valid duration and displacement in this selection.");
-        return;
-    }
-
-    const median = d3.median(data, d => d.avg_displacement);
-
-    const inBand = data.filter(d =>
-        d.avg_displacement >= 10 &&
-        d.avg_displacement <= 20
-    ).length;
-
-    const percent = (100 * inBand / data.length).toFixed(1);
-    const max = d3.max(data, d => d.avg_displacement);
-
-    const scope = isBin ? "Selected bin" : "Current selection";
-
-    let finding =
-        `${scope}: ${percent}% of tracks (${inBand}/${data.length}) ` +
-        `average 10–20 px/step; median ${formatValue(median)} px/step.`;
-
-    // Compare shorter and longer tracks using median duration
-
-    if (data.length >= 2) {
-        const durationMedian = d3.median(data, d => d.duration_frames);
-
-        const shorter = data.filter(d =>
-            d.duration_frames <= durationMedian
-        );
-
-        const longer = data.filter(d =>
-            d.duration_frames > durationMedian
-        );
-
-        if (shorter.length && longer.length) {
-            const shortMax = d3.max(shorter, d => d.avg_displacement);
-            const longMax = d3.max(longer, d => d.avg_displacement);
-
-            finding +=
-                ` Maximum mean displacement: ${formatValue(shortMax)} ` +
-                `for tracks at or below ${durationMedian} frames ` +
-                `vs. ${formatValue(longMax)} above it (px/step).`;
-        } else {
-            finding += ` Highest mean: ${formatValue(max)} px/step.`;
-        }
-    }
-
-    finding +=
-        " Explore high-displacement or unusual-duration tracks " +
-        "to locate observations worth reviewing.";
-
-    d3.select("#densityFinding").text(finding);
-}
-
-
-// Use cell line and field together because field names can repeat
 
 function fieldKey(d) {
     return d.cell_line + "/" + d.field;
@@ -221,10 +36,199 @@ function trackKey(d) {
     return fieldKey(d) + "/" + d.track_id;
 }
 
+function matchesSelection(d) {
+    return (
+        (selectedCellLine === null ||
+            d.cell_line === selectedCellLine) &&
+        (selectedField === "" ||
+            fieldKey(d) === selectedField)
+    );
+}
 
-// Update recording field dropdown
+function createSVG(container, width, height) {
+    return d3.select(container)
+        .html("")
+        .append("svg")
+        .attr("viewBox", `0 0 ${width} ${height}`)
+        .attr("width", width)
+        .attr("height", height);
+}
+
+
+// Load all processed CSV files
+
+Promise.all([
+    d3.csv("data/processed/tracks.csv", d3.autoType),
+    d3.csv("data/processed/positions.csv", d3.autoType),
+    d3.csv("data/processed/field_stats.csv", d3.autoType),
+    d3.csv("data/processed/cell_averages.csv", d3.autoType)
+
+]).then(function(data) {
+
+    allTracks = data[0];
+    allPositions = data[1];
+    allFields = data[2];
+    cellAverages = data[3];
+
+    prepareCellCounts();
+
+    drawBarChart();
+
+    d3.selectAll(
+        "#fieldSelect, #scaleSelect, #viewSelect, " +
+        "#trackSelect, #reset, #example"
+    ).property("disabled", false);
+
+    resetDashboard(false);
+
+}).catch(function(error) {
+
+    console.error(error);
+
+    d3.select("#scatterPlot")
+        .text("Unable to load processed data.");
+
+    d3.select("#barFinding")
+        .text("Movement data unavailable.");
+
+    d3.select("#densityFinding")
+        .text("Track data unavailable.");
+
+    d3.select("#countFinding")
+        .text("Cell count data unavailable.");
+});
+
+
+
+// ==================================================
+// GRAPH 1: AVERAGE DISPLACEMENT BY CELL LINE
+// ==================================================
+
+function drawBarChart() {
+
+    const data = cellAverages.filter(d =>
+        Number.isFinite(d.avg_displacement)
+    );
+
+    const width = 560;
+    const height = 260;
+
+    const svg = createSVG("#barChart", width, height);
+
+    const xScale = d3.scaleLinear()
+        .domain([
+            0,
+            d3.max(data, d => d.avg_displacement) || 1
+        ])
+        .range([115, 530])
+        .nice();
+
+    const yScale = d3.scaleBand()
+        .domain(data.map(d => d.cell_line))
+        .range([10, 215])
+        .padding(0.2);
+
+    // Draw the bars
+
+    svg.selectAll("rect.bar")
+        .data(data)
+        .enter()
+        .append("rect")
+        .attr("class", "bar")
+        .attr("x", xScale(0))
+        .attr("y", d => yScale(d.cell_line))
+        .attr("width", d =>
+            xScale(d.avg_displacement) - xScale(0)
+        )
+        .attr("height", yScale.bandwidth())
+        .attr("fill", d =>
+            d.cell_line === selectedCellLine
+                ? "darkorange"
+                : "steelblue"
+        )
+        .on("click", function(event, d) {
+            filterCellLine(d.cell_line);
+        })
+        .append("title")
+        .text(d =>
+            `${d.cell_line}: ` +
+            `${formatValue(d.avg_displacement)} pixels/step`
+        );
+
+    // Draw axes
+
+    svg.append("g")
+        .attr("transform", "translate(0, 215)")
+        .call(d3.axisBottom(xScale));
+
+    svg.append("g")
+        .attr("transform", "translate(115, 0)")
+        .call(d3.axisLeft(yScale));
+
+    svg.append("text")
+        .attr("x", 320)
+        .attr("y", 253)
+        .attr("text-anchor", "middle")
+        .text("Average displacement (pixels per step)");
+
+    // Calculate the main finding
+
+    const ranked = data.slice().sort((a, b) =>
+        b.avg_displacement - a.avg_displacement
+    );
+
+    if (ranked.length === 0) {
+        d3.select("#barFinding")
+            .text("No valid displacement values.");
+
+        return;
+    }
+
+    const high = ranked[0];
+    const low = ranked[ranked.length - 1];
+
+    const ratio = low.avg_displacement > 0
+        ? (high.avg_displacement /
+            low.avg_displacement).toFixed(2)
+        : null;
+
+    let finding =
+        `${high.cell_line} has the highest mean displacement ` +
+        `(${formatValue(high.avg_displacement)} px/step), while ` +
+        `${low.cell_line} has the lowest ` +
+        `(${formatValue(low.avg_displacement)} px/step).`;
+
+    if (ratio !== null) {
+        finding +=
+            ` This is a ${ratio} times difference in observed mean movement.`;
+    }
+
+    finding +=
+        " These averages provide a baseline for comparing cell movement.";
+
+    d3.select("#barFinding").text(finding);
+}
+
+
+
+// ==================================================
+// FILTERING AND DASHBOARD CONTROLS
+// ==================================================
+
+function updateBarColors() {
+
+    d3.select("#barChart")
+        .selectAll("rect.bar")
+        .attr("fill", d =>
+            d.cell_line === selectedCellLine
+                ? "darkorange"
+                : "steelblue"
+        );
+}
+
 
 function updateFieldOptions() {
+
     const select = d3.select("#fieldSelect");
 
     select.html("");
@@ -233,24 +237,26 @@ function updateFieldOptions() {
         .attr("value", "")
         .text("All fields");
 
-    const fields = [...new Set(allFields.filter(d =>
-        selectedCellLine === null ||
-        d.cell_line === selectedCellLine
-    ).map(fieldKey))];
+    const fields = [...new Set(
+        allFields.filter(d =>
+            selectedCellLine === null ||
+            d.cell_line === selectedCellLine
+        ).map(fieldKey)
+    )].sort();
 
-    for (const field of fields) {
+    fields.forEach(function(field) {
+
         select.append("option")
             .attr("value", field)
             .text(field);
-    }
+    });
 
     select.property("value", selectedField);
 }
 
 
-// Update track dropdown
-
 function updateTrackOptions(data) {
+
     const select = d3.select("#trackSelect");
 
     select.html("");
@@ -265,7 +271,9 @@ function updateTrackOptions(data) {
         .append("option")
         .attr("class", "track")
         .attr("value", trackKey)
-        .text(d => fieldKey(d) + " / ID " + d.track_id);
+        .text(d =>
+            fieldKey(d) + " / ID " + d.track_id
+        );
 
     select.property(
         "value",
@@ -274,67 +282,48 @@ function updateTrackOptions(data) {
 }
 
 
-// Dropdown interactions
-
-d3.select("#fieldSelect").on("change", function() {
-    selectedField = this.value;
-    selectedBin = null;
-    selectedTrack = null;
-
-    drawScatterPlot();
+function clearLineChart() {
 
     d3.select("#lineChart")
-        .html("Click a heatmap bin, a scatterplot point, or choose a track.");
-});
+        .html("<p>Select a track to inspect its movement.</p>");
+
+    d3.select("#branchControls").html("");
+
+    d3.select("#trackStats").text("");
+
+    d3.select("#positionStats").text("");
+
+    d3.select("#trackFinding")
+        .text("Select a track to compare its movement.");
+}
 
 
-d3.select("#scaleSelect").on("change", function() {
-    durationScale = this.value;
+function filterCellLine(cellLine) {
+
+    selectedCellLine =
+        selectedCellLine === cellLine
+            ? null
+            : cellLine;
+
+    selectedTrack = null;
+    selectedField = "";
     selectedBin = null;
 
-    drawScatterPlot();
-});
-
-
-d3.select("#viewSelect").on("change", function() {
-    chartView = this.value;
-    selectedBin = null;
+    updateBarColors();
+    updateFieldOptions();
 
     drawScatterPlot();
-});
+    drawCountChart();
 
+    clearLineChart();
+}
 
-d3.select("#backToHeatmap").on("click", function() {
-    chartView = "heatmap";
-    selectedBin = null;
-
-    drawScatterPlot();
-});
-
-
-d3.select("#trackSelect").on("change", function() {
-    const track = allTracks.find(d =>
-        trackKey(d) === this.value
-    );
-
-    if (track) {
-        selectTrack(track);
-    } else {
-        selectedTrack = null;
-
-        drawScatterPlot();
-
-        d3.select("#lineChart")
-            .html("Click a heatmap bin, a scatterplot point, or choose a track.");
-    }
-});
-
-
-// Reset dashboard or show the original Milestone 2 example
 
 function resetDashboard(showExample) {
+
     selectedCellLine = null;
     selectedField = "";
+
     durationScale = "log";
     chartView = "heatmap";
     selectedBin = null;
@@ -346,6 +335,7 @@ function resetDashboard(showExample) {
     ) || null;
 
     if (showExample && selectedTrack) {
+
         selectedCellLine = selectedTrack.cell_line;
         selectedField = fieldKey(selectedTrack);
     }
@@ -353,69 +343,135 @@ function resetDashboard(showExample) {
     d3.select("#scaleSelect")
         .property("value", durationScale);
 
-    d3.select("#barChart")
-        .selectAll("rect")
-        .attr("fill", d =>
-            d.cell_line === selectedCellLine
-                ? "darkorange"
-                : "steelblue"
-        );
+    d3.select("#viewSelect")
+        .property("value", chartView);
 
+    updateBarColors();
     updateFieldOptions();
+
     drawScatterPlot();
+    drawCountChart();
 
     if (selectedTrack) {
         drawLineChart(selectedTrack);
     } else {
-        d3.select("#lineChart")
-            .text("Choose a track to inspect its position.");
+        clearLineChart();
     }
 }
 
-d3.select("#reset")
-    .on("click", () => resetDashboard(false));
-
-d3.select("#example")
-    .on("click", () => resetDashboard(true));
-
-
-// Select an individual track
 
 function selectTrack(track) {
+
     selectedTrack = track;
 
-    if (chartView === "heatmap") {
-        drawScatterPlot();
-    }
-
-    const circles = d3.select("#scatterPlot")
-        .selectAll("circle.trackPoint");
-
-    circles
-        .attr("fill", "steelblue")
-        .attr("r", 2.5)
-        .attr("opacity", 0.5);
-
-    circles.filter(d => d === selectedTrack)
-        .attr("fill", "darkorange")
-        .attr("r", 5)
-        .attr("opacity", 1)
-        .raise();
+    drawScatterPlot();
+    drawLineChart(track);
 
     d3.select("#trackSelect")
         .property("value", trackKey(track));
-
-    drawLineChart(track);
 }
 
 
-// GRAPH 2: Track duration vs displacement
+// Field dropdown
+
+d3.select("#fieldSelect")
+    .on("change", function() {
+
+        selectedField = this.value;
+        selectedBin = null;
+        selectedTrack = null;
+
+        drawScatterPlot();
+        drawCountChart();
+
+        clearLineChart();
+    });
+
+
+// Duration scale dropdown
+
+d3.select("#scaleSelect")
+    .on("change", function() {
+
+        durationScale = this.value;
+        selectedBin = null;
+
+        drawScatterPlot();
+    });
+
+
+// Heatmap and scatterplot dropdown
+
+d3.select("#viewSelect")
+    .on("change", function() {
+
+        chartView = this.value;
+        selectedBin = null;
+
+        drawScatterPlot();
+    });
+
+
+// Track dropdown
+
+d3.select("#trackSelect")
+    .on("change", function() {
+
+        const track = allTracks.find(d =>
+            trackKey(d) === this.value
+        );
+
+        if (track) {
+
+            selectTrack(track);
+
+        } else {
+
+            selectedTrack = null;
+
+            drawScatterPlot();
+            clearLineChart();
+        }
+    });
+
+
+// Reset buttons
+
+d3.select("#reset")
+    .on("click", function() {
+        resetDashboard(false);
+    });
+
+d3.select("#example")
+    .on("click", function() {
+        resetDashboard(true);
+    });
+
+d3.select("#backToHeatmap")
+    .on("click", function() {
+
+        chartView = "heatmap";
+        selectedBin = null;
+
+        drawScatterPlot();
+    });
+
+
+
+// ==================================================
+// GRAPH 2: TRACK DURATION VS DISPLACEMENT
+// ==================================================
 
 function drawScatterPlot() {
-    d3.select("#scatterPlot").html("");
 
     const width = 560;
     const height = 260;
+
+    const svg = createSVG(
+        "#scatterPlot",
+        width,
+        height
+    );
 
     d3.select("#viewSelect")
         .property("value", chartView);
@@ -423,39 +479,30 @@ function drawScatterPlot() {
     d3.select("#backToHeatmap")
         .property("hidden", selectedBin === null);
 
-    const svg = d3.select("#scatterPlot")
-        .append("svg")
-        .attr("width", width)
-        .attr("height", height)
-        .attr("viewBox", `0 0 ${width} ${height}`);
-
-    // Remove tracks without valid plotting values
+    // Keep tracks with valid plotting values
 
     const cleanData = allTracks.filter(d =>
         d.duration_frames > 0 &&
         Number.isFinite(d.avg_displacement)
     );
 
-    // Filter by cell line and recording field
+    const filteredData = cleanData.filter(
+        matchesSelection
+    );
 
-    const matches = d =>
-        (selectedCellLine === null ||
-            d.cell_line === selectedCellLine) &&
-        (selectedField === "" ||
-            fieldKey(d) === selectedField);
+    const matchingTracks = allTracks.filter(
+        matchesSelection
+    );
 
-    const filteredData = cleanData.filter(matches);
-    const matchingTracks = allTracks.filter(matches);
+    const data = selectedBin
+        ? selectedBin
+        : filteredData;
 
-    const data = selectedBin ? selectedBin : filteredData;
+    updateTrackOptions(
+        selectedBin || matchingTracks
+    );
 
-    updateTrackOptions(selectedBin || matchingTracks);
-
-    // Update findings based on the current selection
-
-    showDensityFinding(data, selectedBin !== null);
-
-    // Keep domains consistent when switching filters
+    // Create scales
 
     const xScale = (
         durationScale === "log"
@@ -464,23 +511,38 @@ function drawScatterPlot() {
     )
         .domain([
             1,
-            Math.max(2, d3.max(cleanData, d => d.duration_frames) || 2)
+            Math.max(
+                2,
+                d3.max(cleanData, d =>
+                    d.duration_frames
+                ) || 2
+            )
         ])
         .range([60, 470]);
 
     const yScale = d3.scaleLinear()
         .domain([
             0,
-            d3.max(cleanData, d => d.avg_displacement) || 1
+            d3.max(cleanData, d =>
+                d.avg_displacement
+            ) || 1
         ])
-        .range([210, 20])
+        .range([215, 20])
         .nice();
 
-    // Zoom into a selected heatmap bin
+    // Zoom into an individual heatmap bin
 
-    if (selectedBin) {
-        const xExtent = d3.extent(data, d => d.duration_frames);
-        const yExtent = d3.extent(data, d => d.avg_displacement);
+    if (selectedBin && data.length > 0) {
+
+        const xExtent = d3.extent(
+            data,
+            d => d.duration_frames
+        );
+
+        const yExtent = d3.extent(
+            data,
+            d => d.avg_displacement
+        );
 
         const xPad = Math.max(
             1,
@@ -503,33 +565,52 @@ function drawScatterPlot() {
         ]);
     }
 
-    // Choose heatmap or scatterplot
+    // Draw either heatmap or scatterplot
 
     if (chartView === "heatmap") {
-        drawHeatmap(svg, data, cleanData, xScale, yScale);
+
+        drawHeatmap(
+            svg,
+            data,
+            cleanData,
+            xScale,
+            yScale
+        );
+
     } else {
+
         svg.selectAll("circle.trackPoint")
             .data(data)
             .enter()
             .append("circle")
             .attr("class", "trackPoint")
-            .attr("cx", d => xScale(d.duration_frames))
-            .attr("cy", d => yScale(d.avg_displacement))
-            .attr("r", d => d === selectedTrack ? 5 : 2.5)
+            .attr("cx", d =>
+                xScale(d.duration_frames)
+            )
+            .attr("cy", d =>
+                yScale(d.avg_displacement)
+            )
+            .attr("r", d =>
+                d === selectedTrack ? 5 : 2.5
+            )
             .attr("fill", d =>
-                d === selectedTrack ? "darkorange" : "steelblue"
+                d === selectedTrack
+                    ? "darkorange"
+                    : "steelblue"
             )
             .attr("opacity", d =>
                 d === selectedTrack ? 1 : 0.5
             )
             .on("click", function(event, d) {
+
                 selectTrack(d);
             })
             .append("title")
             .text(d =>
-                `${d.cell_line} / ${d.field} / Track ${d.track_id}\n` +
-                `Frames: ${d.duration_frames}\n` +
-                `Mean displacement: ${d.avg_displacement.toFixed(2)} pixels/step\n` +
+                `${fieldKey(d)} / Track ${d.track_id}\n` +
+                `Duration: ${d.duration_frames} frames\n` +
+                `Mean displacement: ` +
+                `${formatValue(d.avg_displacement)} px/step\n` +
                 `Division observations: ${d.divisions}`
             );
 
@@ -541,8 +622,11 @@ function drawScatterPlot() {
     // Draw axes
 
     svg.append("g")
-        .attr("transform", "translate(0, 210)")
-        .call(d3.axisBottom(xScale).ticks(6, "~g"));
+        .attr("transform", "translate(0, 215)")
+        .call(
+            d3.axisBottom(xScale)
+                .ticks(6, "~g")
+        );
 
     svg.append("g")
         .attr("transform", "translate(60, 0)")
@@ -550,9 +634,11 @@ function drawScatterPlot() {
 
     svg.append("text")
         .attr("x", 265)
-        .attr("y", 250)
+        .attr("y", 253)
         .attr("text-anchor", "middle")
-        .text(`Track duration (frames, ${durationScale} scale)`);
+        .text(
+            `Track duration (frames, ${durationScale} scale)`
+        );
 
     svg.append("text")
         .attr("transform", "rotate(-90)")
@@ -561,79 +647,28 @@ function drawScatterPlot() {
         .attr("text-anchor", "middle")
         .text("Mean displacement (pixels/step)");
 
-    // Calculate summary statistics for current filter
+    // Display statistics and findings underneath
 
-    const validTracks = matchingTracks.filter(d =>
-        Number.isFinite(d.avg_displacement)
-    );
-
-    const steps = d3.sum(validTracks, d => d.valid_steps);
-
-    const movement = steps > 0
-        ? (
-            d3.sum(
-                validTracks,
-                d => d.avg_displacement * d.valid_steps
-            ) / steps
-        ).toFixed(2)
-        : "N/A";
-
-    const divisions = d3.sum(matchingTracks, d => d.divisions);
-
-    const observations = d3.sum(
+    showScatterStats(
         matchingTracks,
-        d => d.observations
+        filteredData,
+        data
     );
 
-    d3.select("#scatterPlot")
-        .append("p")
-        .text(
-            `${selectedField || selectedCellLine || "All cell lines"} - ` +
-            `${selectedBin ? data.length + " tracks in selected bin; " : ""}` +
-            `${filteredData.length} plotted / ${matchingTracks.length} total tracks`
-        );
-
-    d3.select("#scatterPlot")
-        .append("p")
-        .text(
-            `${observations.toLocaleString()} observations | ` +
-            `Mean movement: ${movement} px/step | ` +
-            `${divisions} division observations`
-        );
-
-    // Recording field statistics
-
-    const field = allFields.find(d =>
-        fieldKey(d) === selectedField
-    );
-
-    if (field) {
-        const countText = field.frames
-            ? `${field.frames} recorded frames | ` +
-              `Cells in first / last recorded frame: ` +
-              `${field.first_count} / ${field.last_count}`
-            : "No recorded observations in this field.";
-
-        d3.select("#scatterPlot")
-            .append("p")
-            .text(countText);
-
-        if (Number.isFinite(field.peak_shift)) {
-            d3.select("#scatterPlot")
-                .append("p")
-                .text(
-                    `Peak shared movement: ${field.peak_shift.toFixed(2)} px ` +
-                    `at frame ${field.peak_frame} (${field.peak_steps} steps). ` +
-                    `Not proof of microscope movement.`
-                );
-        }
-    }
+    showDensityFinding(data);
 }
 
 
-// Draw heatmap using hexagonal bins
+// Draw the heatmap
 
-function drawHeatmap(svg, data, cleanData, xScale, yScale) {
+function drawHeatmap(
+    svg,
+    data,
+    cleanData,
+    xScale,
+    yScale
+) {
+
     const hexbin = d3.hexbin()
         .x(d => xScale(d.duration_frames))
         .y(d => yScale(d.avg_displacement))
@@ -641,15 +676,14 @@ function drawHeatmap(svg, data, cleanData, xScale, yScale) {
 
     const bins = hexbin(data);
 
-    // Keep the color scale consistent across filters
-
     const maximum = d3.max(
         hexbin(cleanData),
         d => d.length
     ) || 1;
 
-    const color = d3.scaleSequentialSqrt(d3.interpolateYlGnBu)
-        .domain([0, maximum]);
+    const color = d3.scaleSequentialSqrt(
+        d3.interpolateYlGnBu
+    ).domain([0, maximum]);
 
     svg.append("defs")
         .append("clipPath")
@@ -658,7 +692,7 @@ function drawHeatmap(svg, data, cleanData, xScale, yScale) {
         .attr("x", 60)
         .attr("y", 20)
         .attr("width", 410)
-        .attr("height", 190);
+        .attr("height", 195);
 
     const plot = svg.append("g")
         .attr("clip-path", "url(#heatmapClip)");
@@ -669,24 +703,28 @@ function drawHeatmap(svg, data, cleanData, xScale, yScale) {
         .append("path")
         .attr("class", "bin")
         .attr("d", hexbin.hexagon())
-        .attr("transform", d => `translate(${d.x}, ${d.y})`)
+        .attr("transform", d =>
+            `translate(${d.x}, ${d.y})`
+        )
         .attr("fill", d => color(d.length))
         .attr("stroke", d =>
-            d.includes(selectedTrack) ? "darkorange" : "#bbb"
+            d.includes(selectedTrack)
+                ? "darkorange"
+                : "#bbb"
         )
         .attr("stroke-width", d =>
             d.includes(selectedTrack) ? 2 : 0.25
         )
-        .style("cursor", "pointer")
         .on("click", function(event, d) {
+
             selectedBin = Array.from(d);
             chartView = "scatter";
 
             if (!selectedBin.includes(selectedTrack)) {
+
                 selectedTrack = null;
 
-                d3.select("#lineChart")
-                    .html("Select a track in this bin.");
+                clearLineChart();
             }
 
             drawScatterPlot();
@@ -694,29 +732,31 @@ function drawHeatmap(svg, data, cleanData, xScale, yScale) {
         .append("title")
         .text(d =>
             `${d.length} tracks in bin\n` +
-            `Observed duration: ${d3.min(d, t => t.duration_frames)}–` +
+            `Duration: ` +
+            `${d3.min(d, t => t.duration_frames)}–` +
             `${d3.max(d, t => t.duration_frames)} frames\n` +
-            `Observed mean displacement: ` +
-            `${d3.min(d, t => t.avg_displacement).toFixed(2)}–` +
-            `${d3.max(d, t => t.avg_displacement).toFixed(2)} px/step\n` +
-            `Click to explore individual tracks`
+            `Mean displacement: ` +
+            `${formatValue(d3.min(d, t => t.avg_displacement))}–` +
+            `${formatValue(d3.max(d, t => t.avg_displacement))} px/step\n` +
+            `Click to inspect individual tracks`
         );
 
-    // Color legend shows the number of tracks in each bin
+    // Heatmap color legend
 
     const legend = d3.scaleSqrt()
         .domain([0, maximum])
-        .range([210, 20]);
+        .range([215, 20]);
 
     for (let i = 0; i < 50; i++) {
+
+        const y = 20 + i * 195 / 49;
+
         svg.append("rect")
-            .attr("class", "legendSwatch")
             .attr("x", 488)
-            .attr("y", 20 + i * 3.8)
+            .attr("y", y)
             .attr("width", 12)
             .attr("height", 4)
-            .attr("fill", color(legend.invert(20 + i * 190 / 49)))
-            .style("cursor", "default");
+            .attr("fill", color(legend.invert(y)));
     }
 
     svg.append("g")
@@ -728,7 +768,7 @@ function drawHeatmap(svg, data, cleanData, xScale, yScale) {
         );
 
     svg.append("text")
-        .attr("x", 513)
+        .attr("x", 515)
         .attr("y", 235)
         .attr("text-anchor", "middle")
         .attr("font-size", 11)
@@ -736,16 +776,179 @@ function drawHeatmap(svg, data, cleanData, xScale, yScale) {
 }
 
 
-// Follow recorded parent and child links in branching tracks
+// Display Graph 2 statistics
+
+function showScatterStats(
+    matchingTracks,
+    filteredData,
+    data
+) {
+
+    const validTracks = matchingTracks.filter(d =>
+        Number.isFinite(d.avg_displacement) &&
+        d.valid_steps > 0
+    );
+
+    const steps = d3.sum(
+        validTracks,
+        d => d.valid_steps
+    );
+
+    const movement = steps > 0
+        ? d3.sum(validTracks, d =>
+            d.avg_displacement * d.valid_steps
+        ) / steps
+        : undefined;
+
+    const observations = d3.sum(
+        matchingTracks,
+        d => d.observations
+    );
+
+    const divisions = d3.sum(
+        matchingTracks,
+        d => d.divisions
+    );
+
+    const scope =
+        selectedField ||
+        selectedCellLine ||
+        "All cell lines";
+
+    let summary =
+        `${scope} | ` +
+        `${filteredData.length} plotted / ` +
+        `${matchingTracks.length} total tracks`;
+
+    if (selectedBin) {
+        summary += ` | ${data.length} tracks in selected bin`;
+    }
+
+    summary +=
+        ` | ${observations.toLocaleString()} observations` +
+        ` | Mean: ${formatValue(movement)} px/step` +
+        ` | ${divisions} division observations`;
+
+    d3.select("#scatterStats").text(summary);
+
+    const field = allFields.find(d =>
+        fieldKey(d) === selectedField
+    );
+
+    let fieldText = "";
+
+    if (field) {
+
+        if (field.frames > 0) {
+
+            fieldText =
+                `${field.frames} recorded frames | ` +
+                `First/last cell count: ` +
+                `${field.first_count} / ${field.last_count}`;
+
+        } else {
+
+            fieldText =
+                "No recorded observations in this field.";
+        }
+
+        if (Number.isFinite(field.peak_shift)) {
+
+            fieldText +=
+                ` | Peak shared movement: ` +
+                `${formatValue(field.peak_shift)} px ` +
+                `at frame ${field.peak_frame} ` +
+                `(${field.peak_steps} steps).`;
+        }
+    }
+
+    d3.select("#fieldStats").text(fieldText);
+}
+
+
+// Calculate Graph 2 findings
+
+function showDensityFinding(data) {
+
+    if (data.length === 0) {
+
+        d3.select("#densityFinding")
+            .text("No valid tracks in this selection.");
+
+        return;
+    }
+
+    const median = d3.median(
+        data,
+        d => d.avg_displacement
+    );
+
+    const inBand = data.filter(d =>
+        d.avg_displacement >= 10 &&
+        d.avg_displacement <= 20
+    ).length;
+
+    const percentage =
+        (100 * inBand / data.length).toFixed(1);
+
+    let finding =
+        `${selectedBin ? "Selected bin" : "Current selection"}: ` +
+        `${percentage}% of tracks (${inBand}/${data.length}) ` +
+        `average 10–20 px/step. ` +
+        `Median displacement: ${formatValue(median)} px/step.`;
+
+    const durationMedian = d3.median(
+        data,
+        d => d.duration_frames
+    );
+
+    const shorter = data.filter(d =>
+        d.duration_frames <= durationMedian
+    );
+
+    const longer = data.filter(d =>
+        d.duration_frames > durationMedian
+    );
+
+    if (shorter.length && longer.length) {
+
+        const shortMax = d3.max(
+            shorter,
+            d => d.avg_displacement
+        );
+
+        const longMax = d3.max(
+            longer,
+            d => d.avg_displacement
+        );
+
+        finding +=
+            ` Maximum mean displacement: ` +
+            `${formatValue(shortMax)} for tracks at or below ` +
+            `${durationMedian} frames vs. ` +
+            `${formatValue(longMax)} above it (px/step).`;
+    }
+
+    d3.select("#densityFinding").text(finding);
+}
+
+
+
+// ==================================================
+// FOLLOW RECORDED CELL LINEAGE LINKS
+// ==================================================
 
 function getTrackPaths(data) {
+
     const byId = new Map();
     const incoming = new Map();
     const parents = new Map();
     const hasChild = new Set();
 
     for (const row of data) {
+
         if (Number.isFinite(row.cell_id)) {
+
             byId.set(
                 row.frame_t + "/" + row.cell_id,
                 row
@@ -754,6 +957,7 @@ function getTrackPaths(data) {
     }
 
     function addLink(parent, child) {
+
         if (
             !parent ||
             !child ||
@@ -762,10 +966,14 @@ function getTrackPaths(data) {
             return;
         }
 
-        const parentKey = parent.frame_t + "/" + parent.cell_id;
-        const childKey = child.frame_t + "/" + child.cell_id;
+        const parentKey =
+            parent.frame_t + "/" + parent.cell_id;
+
+        const childKey =
+            child.frame_t + "/" + child.cell_id;
 
         if (!incoming.has(childKey)) {
+
             incoming.set(childKey, new Set());
         }
 
@@ -773,11 +981,13 @@ function getTrackPaths(data) {
     }
 
     for (const row of byId.values()) {
+
         const parent = byId.get(
             (row.frame_t - 1) + "/" + row.PARENT_ID
         );
 
         if (row.PARENT_ID !== -1) {
+
             addLink(parent, row);
         }
 
@@ -786,18 +996,23 @@ function getTrackPaths(data) {
             row.CHILD_IDS,
             row.DAUGHTER_IDS
         ]) {
-            const ids = String(value ?? "").split(/[;,\s]+/);
+
+            const ids = String(value ?? "")
+                .split(/[;,\s]+/);
 
             for (const id of ids) {
+
                 if (
                     id !== "" &&
                     Number.isFinite(Number(id)) &&
                     Number(id) >= 0
                 ) {
+
                     addLink(
                         row,
                         byId.get(
-                            (row.frame_t + 1) + "/" + Number(id)
+                            (row.frame_t + 1) +
+                            "/" + Number(id)
                         )
                     );
                 }
@@ -805,10 +1020,12 @@ function getTrackPaths(data) {
         }
     }
 
-    // Avoid guessing when multiple parents are recorded
+    // Avoid guessing when several parents are recorded
 
     for (const [child, candidates] of incoming) {
+
         if (candidates.size === 1) {
+
             const parent = [...candidates][0];
 
             parents.set(child, parent);
@@ -819,58 +1036,56 @@ function getTrackPaths(data) {
     const paths = [];
 
     for (const [key, row] of byId) {
+
         if (hasChild.has(key)) {
             continue;
         }
 
         const path = [row];
+
         let current = key;
 
         while (parents.has(current)) {
+
             current = parents.get(current);
+
             path.push(byId.get(current));
         }
 
         if (path.length > 1) {
+
             paths.push(path.reverse());
         }
     }
 
-    return paths.sort((a, b) => b.length - a.length);
+    return paths.sort((a, b) =>
+        b.length - a.length
+    );
 }
 
 
-// GRAPH 3: Selected track position
+
+// ==================================================
+// GRAPH 3: SELECTED TRACK POSITION
+// ==================================================
 
 function drawLineChart(track, branchIndex = 0) {
+
     d3.select("#lineChart").html("");
 
-    // Find observations for the selected track
+    d3.select("#branchControls").html("");
+
+    d3.select("#positionStats").text("");
 
     let data = allPositions.filter(d =>
         d.cell_line === track.cell_line &&
         d.field === track.field &&
         d.track_id === track.track_id
-    ).sort((a, b) => a.frame_t - b.frame_t);
+    ).sort((a, b) =>
+        a.frame_t - b.frame_t
+    );
 
-    const fieldCount = allTracks.filter(d =>
-        d.cell_line === track.cell_line &&
-        d.field === track.field
-    ).length;
-
-    d3.select("#lineChart")
-        .append("p")
-        .text(
-            `${track.cell_line} / ${track.field} / Track ${track.track_id} - ` +
-            `${track.duration_frames} distinct frames - ` +
-            `${fieldCount} track groups in field - ` +
-            `${track.divisions} division observations` +
-            `${Number.isFinite(track.avg_displacement)
-                ? ""
-                : " - no displacement value to plot"}`
-        );
-
-    // Compare selected track against its cell-line average
+    // Compare movement against the cell-line average
 
     const baseline = cellAverages.find(d =>
         d.cell_line === track.cell_line
@@ -882,92 +1097,95 @@ function drawLineChart(track, branchIndex = 0) {
 
     const trackMean = track.avg_displacement;
 
-    const stats = d3.select("#lineChart")
-        .append("div")
-        .attr("class", "trackStats");
+    d3.select("#trackStats")
+        .text(
+            `${fieldKey(track)} / Track ${track.track_id}` +
+            ` | ${track.duration_frames} distinct frames` +
+            ` | ${track.divisions} division observations` +
+            ` | Track mean: ${formatValue(trackMean)} px/step` +
+            ` | Cell-line mean: ${formatValue(lineMean)} px/step`
+        );
 
-    stats.append("span")
-        .text("Track mean: ")
-        .append("strong")
-        .text(`${formatValue(trackMean)} px/step`);
-
-    stats.append("span")
-        .text(`${track.cell_line} mean: `)
-        .append("strong")
-        .text(`${formatValue(lineMean)} px/step`);
-
-    // Calculate percentage difference in movement
-
-    let comparison =
-        "Movement comparison unavailable because a valid mean is missing.";
+    let finding =
+        "Movement comparison unavailable.";
 
     if (
         Number.isFinite(trackMean) &&
         Number.isFinite(lineMean) &&
         lineMean > 0
     ) {
+
         const difference =
             100 * (trackMean - lineMean) / lineMean;
 
         if (Math.abs(difference) < 0.05) {
-            comparison =
-                "This track group has approximately the same " +
-                "mean movement as its cell-line baseline.";
+
+            finding =
+                "This track has approximately the same " +
+                "mean movement as its cell-line average.";
+
         } else {
-            comparison =
+
+            finding =
                 `This track group averages ` +
                 `${Math.abs(difference).toFixed(1)}% ` +
                 `${difference > 0 ? "more" : "less"} ` +
-                `movement per recorded step than its cell-line baseline.`;
+                `movement per recorded step than its cell-line average.`;
         }
     }
 
-    d3.select("#lineChart")
-        .append("p")
-        .attr("class", "finding")
-        .text(
-            comparison +
-            " This comparison helps identify tracks for closer inspection."
-        );
+    finding +=
+        " Population averages can hide individual differences.";
 
-    // Avoid connecting different cells in the same frame
+    // The finding is below the graph
+
+    d3.select("#trackFinding").text(finding);
+
+    // Handle tracks containing branches
 
     if (track.observations !== track.duration_frames) {
+
         const branches = getTrackPaths(data);
 
         if (branches.length === 0) {
+
             d3.select("#lineChart")
-                .append("p")
-                .text("No continuous recorded path is available for this track.");
+                .text("No continuous recorded path is available.");
 
             return;
         }
 
-        const controls = d3.select("#lineChart")
-            .append("div")
-            .attr("class", "branchControls");
+        const controls = d3.select("#branchControls");
 
         controls.append("label")
             .attr("for", "branchSelect")
             .text("Linked path: ");
 
-        const branchSelect = controls.append("select")
+        const select = controls.append("select")
             .attr("id", "branchSelect");
 
-        for (let i = 0; i < branches.length; i++) {
-            const path = branches[i];
+        branches.forEach(function(path, i) {
 
-            branchSelect.append("option")
+            select.append("option")
                 .attr("value", i)
                 .text(
-                    `Path ${i + 1} - ${path.length} observations ` +
-                    `(end ID ${path[path.length - 1].cell_id})`
+                    `Path ${i + 1} - ` +
+                    `${path.length} observations`
                 );
-        }
+        });
 
-        branchSelect.property("value", branchIndex)
+        branchIndex = Math.min(
+            branchIndex,
+            branches.length - 1
+        );
+
+        select.property("value", branchIndex)
             .on("change", function() {
-                drawLineChart(track, Number(this.value));
+
+                drawLineChart(
+                    track,
+                    Number(this.value)
+                );
             });
 
         data = branches[branchIndex];
@@ -978,146 +1196,188 @@ function drawLineChart(track, branchIndex = 0) {
     ).filter(Number.isFinite);
 
     if (data.length < 2 || values.length === 0) {
+
         d3.select("#lineChart")
-            .append("p")
             .text("Not enough position data to draw a line.");
 
         return;
     }
 
-    const width = 800;
-    const height = 300;
+    const width = 560;
+    const height = 260;
 
-    const svg = d3.select("#lineChart")
-        .append("svg")
-        .attr("width", width)
-        .attr("height", height)
-        .attr("viewBox", `0 0 ${width} ${height}`);
+    const svg = createSVG(
+        "#lineChart",
+        width,
+        height
+    );
 
     const xScale = d3.scaleLinear()
         .domain(d3.extent(data, d => d.frame_t))
-        .range([70, 760]);
+        .range([65, 530]);
+
+    const yExtent = d3.extent(values);
+
+    if (yExtent[0] === yExtent[1]) {
+
+        yExtent[0] -= 1;
+        yExtent[1] += 1;
+    }
 
     const yScale = d3.scaleLinear()
-        .domain(d3.extent(values))
-        .range([250, 20])
+        .domain(yExtent)
+        .range([215, 25])
         .nice();
 
-    // Calculate average X and Y coordinates
+    // Calculate average X and Y positions
 
     const meanX = d3.mean(
-        data.filter(d => Number.isFinite(d.position_x_t)),
+        data.filter(d =>
+            Number.isFinite(d.position_x_t)
+        ),
         d => d.position_x_t
     );
 
     const meanY = d3.mean(
-        data.filter(d => Number.isFinite(d.position_y_t)),
+        data.filter(d =>
+            Number.isFinite(d.position_y_t)
+        ),
         d => d.position_y_t
     );
 
     const means = [
         {
             value: meanX,
-            color: "steelblue",
-            name: "Mean X"
+            color: "steelblue"
         },
         {
             value: meanY,
-            color: "darkorange",
-            name: "Mean Y"
+            color: "darkorange"
         }
     ];
 
-    // Draw dashed horizontal average lines
+    // Draw dashed average lines
 
-    svg.selectAll("line.positionMean")
-        .data(means.filter(d => Number.isFinite(d.value)))
+    svg.selectAll("line.mean")
+        .data(
+            means.filter(d =>
+                Number.isFinite(d.value)
+            )
+        )
         .enter()
         .append("line")
-        .attr("class", "positionMean")
-        .attr("x1", 70)
-        .attr("x2", 760)
+        .attr("x1", 65)
+        .attr("x2", 530)
         .attr("y1", d => yScale(d.value))
         .attr("y2", d => yScale(d.value))
         .attr("stroke", d => d.color)
         .attr("stroke-dasharray", "6,4")
-        .attr("stroke-opacity", 0.75);
+        .attr("opacity", 0.7);
 
-    // Create X position line
+    // Draw X position
 
     const xLine = d3.line()
-        .defined(d => Number.isFinite(d.position_x_t))
+        .defined(d =>
+            Number.isFinite(d.position_x_t)
+        )
         .x(d => xScale(d.frame_t))
         .y(d => yScale(d.position_x_t));
-
-    // Create Y position line
-
-    const yLine = d3.line()
-        .defined(d => Number.isFinite(d.position_y_t))
-        .x(d => xScale(d.frame_t))
-        .y(d => yScale(d.position_y_t));
 
     svg.append("path")
         .datum(data)
         .attr("d", xLine)
         .attr("fill", "none")
-        .attr("stroke", "steelblue");
+        .attr("stroke", "steelblue")
+        .attr("stroke-width", 1.4);
+
+    // Draw Y position
+
+    const yLine = d3.line()
+        .defined(d =>
+            Number.isFinite(d.position_y_t)
+        )
+        .x(d => xScale(d.frame_t))
+        .y(d => yScale(d.position_y_t));
 
     svg.append("path")
         .datum(data)
         .attr("d", yLine)
         .attr("fill", "none")
-        .attr("stroke", "darkorange");
+        .attr("stroke", "darkorange")
+        .attr("stroke-width", 1.4);
 
-    // Draw axes
-
-    svg.append("g")
-        .attr("transform", "translate(0, 250)")
-        .call(d3.axisBottom(xScale));
+    // Axes
 
     svg.append("g")
-        .attr("transform", "translate(70, 0)")
+        .attr("transform", "translate(0, 215)")
+        .call(
+            d3.axisBottom(xScale)
+                .ticks(10)
+                .tickFormat(d3.format("d"))
+        );
+
+    svg.append("g")
+        .attr("transform", "translate(65, 0)")
         .call(d3.axisLeft(yScale));
 
     svg.append("text")
-        .attr("x", 415)
-        .attr("y", 290)
+        .attr("x", 295)
+        .attr("y", 253)
         .attr("text-anchor", "middle")
         .text("Frame");
 
     svg.append("text")
         .attr("transform", "rotate(-90)")
-        .attr("x", -135)
-        .attr("y", 20)
+        .attr("x", -120)
+        .attr("y", 17)
         .attr("text-anchor", "middle")
         .text("Position (pixels)");
 
-    // Display averages and allow hovering over individual frames
+    // Legend
 
-    const readout = d3.select("#lineChart")
-        .append("p")
-        .text(
-            `Dashed lines: path mean X ${formatValue(meanX)} px, ` +
-            `Y ${formatValue(meanY)} px. Hover to inspect coordinates.`
-        );
+    svg.append("text")
+        .attr("x", 390)
+        .attr("y", 15)
+        .attr("fill", "steelblue")
+        .attr("font-size", 12)
+        .text("X position");
+
+    svg.append("text")
+        .attr("x", 470)
+        .attr("y", 15)
+        .attr("fill", "darkorange")
+        .attr("font-size", 12)
+        .text("Y position");
+
+    const averageText =
+        `Dashed lines: mean X ${formatValue(meanX)} px, ` +
+        `mean Y ${formatValue(meanY)} px. ` +
+        `Hover to inspect coordinates.`;
+
+    d3.select("#positionStats").text(averageText);
+
+    // Hover interaction
 
     const guide = svg.append("line")
-        .attr("y1", 20)
-        .attr("y2", 250)
+        .attr("y1", 25)
+        .attr("y2", 215)
         .attr("stroke", "#777")
         .attr("stroke-dasharray", "3,3")
         .attr("visibility", "hidden");
 
-    const nearest = d3.bisector(d => d.frame_t).center;
+    const nearest = d3.bisector(
+        d => d.frame_t
+    ).center;
 
     svg.append("rect")
-        .attr("x", 70)
-        .attr("y", 20)
-        .attr("width", 690)
-        .attr("height", 230)
+        .attr("x", 65)
+        .attr("y", 25)
+        .attr("width", 465)
+        .attr("height", 190)
         .attr("fill", "transparent")
         .style("cursor", "crosshair")
         .on("mousemove", function(event) {
+
             const frame = xScale.invert(
                 d3.pointer(event, svg.node())[0]
             );
@@ -1129,65 +1389,432 @@ function drawLineChart(track, branchIndex = 0) {
                 .attr("x2", xScale(row.frame_t))
                 .attr("visibility", "visible");
 
-            readout.text(
-                `Frame ${row.frame_t} | ` +
-                `X: ${formatValue(row.position_x_t)} px | ` +
-                `Y: ${formatValue(row.position_y_t)} px`
-            );
+            d3.select("#positionStats")
+                .text(
+                    `Frame ${row.frame_t} | ` +
+                    `X: ${formatValue(row.position_x_t)} px | ` +
+                    `Y: ${formatValue(row.position_y_t)} px`
+                );
         })
         .on("mouseleave", function() {
+
             guide.attr("visibility", "hidden");
 
-            readout.text(
-                `Dashed lines: path mean X ${formatValue(meanX)} px, ` +
-                `Y ${formatValue(meanY)} px. Hover to inspect coordinates.`
-            );
+            d3.select("#positionStats")
+                .text(averageText);
         });
-
-    // Legend
-
-    svg.append("text")
-        .attr("x", 620)
-        .attr("y", 15)
-        .attr("fill", "steelblue")
-        .text("X position");
-
-    svg.append("text")
-        .attr("x", 710)
-        .attr("y", 15)
-        .attr("fill", "darkorange")
-        .text("Y position");
 }
 
 
-// Filter all graphs by clicking a cell-line bar
 
-function filterCellLine(cellLine) {
-    if (allTracks.length === 0) {
+// ==================================================
+// GRAPH 4: CELL COUNT OVER TIME
+// ==================================================
+
+// Count distinct cells in each recorded frame.
+// Do this once when the data loads.
+
+function prepareCellCounts() {
+
+    const grouped = new Map();
+
+    for (const row of allPositions) {
+
+        if (
+            !Number.isFinite(row.frame_t) ||
+            row.cell_id === null ||
+            row.cell_id === undefined ||
+            row.cell_id === ""
+        ) {
+            continue;
+        }
+
+        const key = fieldKey(row);
+
+        if (!grouped.has(key)) {
+
+            grouped.set(key, new Map());
+        }
+
+        const frames = grouped.get(key);
+
+        if (!frames.has(row.frame_t)) {
+
+            frames.set(row.frame_t, new Set());
+        }
+
+        // Sets prevent counting the same cell twice
+
+        frames.get(row.frame_t)
+            .add(row.cell_id);
+    }
+
+    fieldCellCounts = new Map();
+
+    for (const [field, frames] of grouped) {
+
+        const counts = [];
+
+        for (const [frame, cells] of frames) {
+
+            counts.push({
+                frame: frame,
+                count: cells.size
+            });
+        }
+
+        counts.sort((a, b) =>
+            a.frame - b.frame
+        );
+
+        fieldCellCounts.set(field, counts);
+    }
+}
+
+
+// Combine counts for the current field selection
+
+function getPopulationData() {
+
+    const combined = new Map();
+
+    for (const [field, counts] of fieldCellCounts) {
+
+        const cellLine = field.split("/")[0];
+
+        if (
+            selectedCellLine !== null &&
+            cellLine !== selectedCellLine
+        ) {
+            continue;
+        }
+
+        if (
+            selectedField !== "" &&
+            field !== selectedField
+        ) {
+            continue;
+        }
+
+        for (const row of counts) {
+
+            if (!combined.has(row.frame)) {
+
+                combined.set(row.frame, {
+                    frame: row.frame,
+                    count: 0,
+                    fields: 0
+                });
+            }
+
+            const current = combined.get(row.frame);
+
+            current.count += row.count;
+            current.fields += 1;
+        }
+    }
+
+    return [...combined.values()]
+        .sort((a, b) => a.frame - b.frame);
+}
+
+
+// Draw the cell population graph
+
+function drawCountChart() {
+
+    const data = getPopulationData();
+
+    const scope =
+        selectedField ||
+        selectedCellLine ||
+        "All cell lines";
+
+    d3.select("#countScope")
+        .text(
+            selectedField
+                ? scope + " — observed cell count"
+                : scope + " — combined observed cell count"
+        );
+
+    if (data.length === 0) {
+
+        d3.select("#countChart")
+            .html("<p>No recorded cells in this selection.</p>");
+
+        d3.select("#countStats").text("");
+
+        d3.select("#countFinding")
+            .text(
+                "No cell observations are available. " +
+                "Missing observations do not prove that a recording was empty."
+            );
+
         return;
     }
 
-    if (selectedCellLine === cellLine) {
-        selectedCellLine = null;
-    } else {
-        selectedCellLine = cellLine;
+    const width = 560;
+    const height = 260;
+
+    const svg = createSVG(
+        "#countChart",
+        width,
+        height
+    );
+
+    // Scales
+
+    const xExtent = d3.extent(
+        data,
+        d => d.frame
+    );
+
+    if (xExtent[0] === xExtent[1]) {
+
+        xExtent[0] -= 1;
+        xExtent[1] += 1;
     }
 
-    d3.select("#barChart")
-        .selectAll("rect")
-        .attr("fill", d =>
-            d.cell_line === selectedCellLine
-                ? "darkorange"
-                : "steelblue"
+    const xScale = d3.scaleLinear()
+        .domain(xExtent)
+        .range([65, 530]);
+
+    const yScale = d3.scaleLinear()
+        .domain([
+            0,
+            d3.max(data, d => d.count) || 1
+        ])
+        .range([215, 20])
+        .nice();
+
+    // Light horizontal grid lines
+
+    svg.append("g")
+        .attr("transform", "translate(65, 0)")
+        .call(
+            d3.axisLeft(yScale)
+                .ticks(5)
+                .tickSize(-465)
+                .tickFormat("")
+        )
+        .call(g => g.select(".domain").remove())
+        .call(g => g.selectAll("line")
+            .attr("stroke", "#e2e7ec")
         );
 
-    selectedTrack = null;
-    selectedField = "";
-    selectedBin = null;
+    // Preserve gaps in frames with no observations
 
-    updateFieldOptions();
-    drawScatterPlot();
+    const byFrame = new Map(
+        data.map(d => [d.frame, d])
+    );
 
-    d3.select("#lineChart")
-        .html("Click a heatmap bin, a scatterplot point, or choose a track.");
+    const firstFrame = data[0].frame;
+
+    const lastFrame =
+        data[data.length - 1].frame;
+
+    const plotData = d3.range(
+        firstFrame,
+        lastFrame + 1
+    ).map(frame =>
+        byFrame.get(frame) || {
+            frame: frame,
+            count: null
+        }
+    );
+
+    // Draw cell population line
+
+    const line = d3.line()
+        .defined(d =>
+            Number.isFinite(d.count)
+        )
+        .x(d => xScale(d.frame))
+        .y(d => yScale(d.count));
+
+    svg.append("path")
+        .datum(plotData)
+        .attr("d", line)
+        .attr("fill", "none")
+        .attr("stroke", "#258b75")
+        .attr("stroke-width", 2);
+
+    // Small points make isolated observations visible
+
+    svg.selectAll("circle.countPoint")
+        .data(data)
+        .enter()
+        .append("circle")
+        .attr("cx", d => xScale(d.frame))
+        .attr("cy", d => yScale(d.count))
+        .attr("r", 1.2)
+        .attr("fill", "#258b75");
+
+    // Average population reference line
+
+    const average = d3.mean(
+        data,
+        d => d.count
+    );
+
+    svg.append("line")
+        .attr("x1", 65)
+        .attr("x2", 530)
+        .attr("y1", yScale(average))
+        .attr("y2", yScale(average))
+        .attr("stroke", "#777")
+        .attr("stroke-dasharray", "5,4");
+
+    // Draw axes
+
+    svg.append("g")
+        .attr("transform", "translate(0, 215)")
+        .call(
+            d3.axisBottom(xScale)
+                .ticks(10)
+                .tickFormat(d3.format("d"))
+        );
+
+    svg.append("g")
+        .attr("transform", "translate(65, 0)")
+        .call(d3.axisLeft(yScale));
+
+    svg.append("text")
+        .attr("x", 295)
+        .attr("y", 253)
+        .attr("text-anchor", "middle")
+        .text("Frame");
+
+    svg.append("text")
+        .attr("transform", "rotate(-90)")
+        .attr("x", -120)
+        .attr("y", 17)
+        .attr("text-anchor", "middle")
+        .text("Observed number of cells");
+
+    // Calculate population statistics
+
+    const first = data[0];
+
+    const last = data[data.length - 1];
+
+    const peak = d3.greatest(
+        data,
+        d => d.count
+    );
+
+    const difference =
+        last.count - first.count;
+
+    const summary =
+        `First: ${first.count.toLocaleString()} cells ` +
+        `| Last: ${last.count.toLocaleString()} cells ` +
+        `| Peak: ${peak.count.toLocaleString()} ` +
+        `(frame ${peak.frame}) ` +
+        `| Dashed line: mean ${average.toFixed(1)} cells`;
+
+    d3.select("#countStats").text(summary);
+
+    // Calculate findings underneath the graph
+
+    let finding;
+
+    if (difference > 0) {
+
+        finding =
+            `Observed cell count increased from ` +
+            `${first.count.toLocaleString()} to ` +
+            `${last.count.toLocaleString()} cells ` +
+            `(+${difference.toLocaleString()}).`;
+
+    } else if (difference < 0) {
+
+        finding =
+            `Observed cell count decreased from ` +
+            `${first.count.toLocaleString()} to ` +
+            `${last.count.toLocaleString()} cells ` +
+            `(${difference.toLocaleString()}).`;
+
+    } else {
+
+        finding =
+            `The first and last recorded frames both ` +
+            `contain ${first.count.toLocaleString()} observed cells.`;
+    }
+
+    if (selectedField === "") {
+
+        finding +=
+            " Combined counts may change when recording fields " +
+            "have different frame coverage. Select a field to inspect " +
+            "its population pattern.";
+
+    } else {
+
+        finding +=
+            " Changes in observed counts may reflect division, " +
+            "cells entering or leaving the field, or annotation differences.";
+    }
+
+    d3.select("#countFinding").text(finding);
+
+    // Hover over the graph to inspect individual frames
+
+    const guide = svg.append("line")
+        .attr("y1", 20)
+        .attr("y2", 215)
+        .attr("stroke", "#777")
+        .attr("stroke-dasharray", "3,3")
+        .attr("visibility", "hidden");
+
+    const point = svg.append("circle")
+        .attr("r", 4)
+        .attr("fill", "#258b75")
+        .attr("visibility", "hidden");
+
+    const nearest = d3.bisector(
+        d => d.frame
+    ).center;
+
+    svg.append("rect")
+        .attr("x", 65)
+        .attr("y", 20)
+        .attr("width", 465)
+        .attr("height", 195)
+        .attr("fill", "transparent")
+        .style("cursor", "crosshair")
+        .on("mousemove", function(event) {
+
+            const frame = xScale.invert(
+                d3.pointer(event, svg.node())[0]
+            );
+
+            const row = data[nearest(data, frame)];
+
+            guide
+                .attr("x1", xScale(row.frame))
+                .attr("x2", xScale(row.frame))
+                .attr("visibility", "visible");
+
+            point
+                .attr("cx", xScale(row.frame))
+                .attr("cy", yScale(row.count))
+                .attr("visibility", "visible");
+
+            d3.select("#countStats")
+                .text(
+                    `Frame ${row.frame} | ` +
+                    `${row.count.toLocaleString()} observed cells | ` +
+                    `${row.fields} recording field(s) with observations`
+                );
+        })
+        .on("mouseleave", function() {
+
+            guide.attr("visibility", "hidden");
+
+            point.attr("visibility", "hidden");
+
+            d3.select("#countStats")
+                .text(summary);
+        });
 }

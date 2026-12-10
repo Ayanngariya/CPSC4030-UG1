@@ -1,86 +1,104 @@
 
+* {
+    box-sizing: border-box;
+}
+
 body {
     font-family: Arial, sans-serif;
     margin: 10px;
     height: calc(100vh - 20px);
+    min-height: 780px;
+
     display: flex;
     flex-direction: column;
+
     background-color: #eef2f5;
     color: #24364b;
-    min-height: 760px;
+}
+
+header {
+    flex-shrink: 0;
+    margin-bottom: 5px;
 }
 
 h1 {
     text-align: center;
     margin: 3px;
+    font-size: 30px;
+}
+
+h2 {
+    text-align: center;
+    font-size: 18px;
+    margin: 4px 0 6px;
 }
 
 p {
     text-align: center;
-    margin: 2px;
+    margin: 3px;
     color: #526174;
-    font-size: 14px;
+    font-size: 13px;
 }
 
-.topCharts {
-    display: flex;
-    flex: 1.25;
-    min-height: 340px;
+/* Four graph layout */
+
+.dashboard {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(340px, 1fr));
+
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
 }
 
 .chart {
     background-color: white;
     border: 1px solid #d0d8e2;
     border-radius: 6px;
+
     padding: 8px;
-    margin: 5px;
-    flex: 1;
+
+    display: flex;
+    flex-direction: column;
+
     min-width: 0;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
 }
 
-h2 {
-    text-align: center;
-    font-size: 18px;
-    margin: 5px;
-}
+/* Graph containers */
 
-#barChart, #scatterPlot, #lineChart {
-    text-align: center;
-    display: flex;
-    flex-direction: column;
+.plot {
     flex: 1;
-    min-height: 0;
+    min-height: 140px;
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    text-align: center;
 }
 
-svg {
+.plot svg {
     width: 100%;
     height: 0;
-    min-height: 0;
+
     flex: 1;
+    min-height: 0;
 }
 
-rect, circle {
-    cursor: pointer;
+.plot p {
+    margin: auto;
 }
 
-.controls, .branchControls {
+/* Controls */
+
+.controls {
     text-align: center;
     font-size: 13px;
-    margin: 3px;
-}
-
-select {
-    max-width: 95%;
-    margin: 0 5px;
-    font: inherit;
-}
-
-#scatterPlot p, #lineChart p {
-    font-size: 12px;
-    margin: 1px;
+    margin: 3px 0;
+    flex-shrink: 0;
 }
 
 button {
@@ -89,139 +107,112 @@ button {
     cursor: pointer;
 }
 
+select {
+    max-width: 95%;
+    margin: 0 5px;
+    font: inherit;
+}
+
 .controls a {
     color: #315d86;
     margin-left: 8px;
 }
 
+#branchControls:empty {
+    display: none;
+}
+
+/* Graph labels and statistics */
+
+svg text {
+    font-family: Arial, sans-serif;
+}
+
 svg .tick text {
+    font-size: 11px;
+}
+
+.stats {
     font-size: 12px;
+    margin: 2px 0;
+    line-height: 1.3;
+    flex-shrink: 0;
 }
 
-/* Project purpose and design explanation */
-
-.purpose {
-    font-weight: 600;
+#fieldStats:empty {
+    display: none;
 }
 
-.projectDetails {
-    text-align: center;
-    font-size: 13px;
-    margin: 3px 5px;
-}
-
-.projectDetails summary {
-    cursor: pointer;
-    color: #315d86;
-    font-weight: 600;
-}
-
-.detailsContent {
-    background: white;
-    border: 1px solid #d0d8e2;
-    border-radius: 6px;
-    padding: 8px 12px;
-    margin-top: 5px;
-}
-
-.detailsContent p {
-    text-align: left;
-    margin: 5px 0;
-    line-height: 1.45;
-}
-
-/* Findings displayed below each graph */
+/* Findings below each graph */
 
 .finding {
-    background: #f1f5f8;
+    background-color: #f1f5f8;
     border-left: 3px solid steelblue;
     border-radius: 3px;
-    padding: 5px 8px;
-    margin: 4px 0 0;
+
+    padding: 6px 8px;
+    margin: 5px 0 0;
+
     text-align: left;
     font-size: 12px;
-    line-height: 1.35;
+    line-height: 1.4;
+
     color: #24364b;
     flex-shrink: 0;
 }
 
-/* Selected track averages */
-
-.trackStats {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px 24px;
-    margin: 4px 0;
-    font-size: 12px;
-    color: #24364b;
+.bar {
+    cursor: pointer;
 }
 
-.trackStats strong {
-    font-size: 13px;
+.trackPoint {
+    cursor: pointer;
 }
 
-#barChart, #scatterPlot {
-    min-height: 220px;
+.bin {
+    cursor: pointer;
 }
 
-#lineChart {
-    min-height: 245px;
-}
+/* Make the dashboard usable on smaller screens */
 
-body > .chart {
-    min-height: 315px;
-}
+@media (max-width: 900px) {
 
-body:has(.projectDetails[open]) {
-    height: auto;
-}
-
-body:has(.projectDetails[open]) svg {
-    height: auto;
-    flex: none;
-    max-height: 300px;
-}
-
-@media (max-width: 700px), (max-height: 550px) {
     body {
         height: auto;
+        min-height: 100vh;
     }
 
-    .topCharts {
-        flex-wrap: wrap;
+    .dashboard {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
     }
 
-    .topCharts .chart {
-        min-width: 270px;
+    .chart {
+        min-height: 380px;
     }
 
-    svg {
+    .plot {
+        min-height: 240px;
+    }
+
+    .plot svg {
         height: auto;
         flex: none;
     }
 }
 
-@media (max-width: 700px) {
+@media (max-height: 800px) and (min-width: 901px) {
+
     body {
         height: auto;
-        min-height: 0;
+        min-height: 780px;
     }
 
-    .topCharts {
-        display: block;
-        min-height: 0;
+    .dashboard {
+        grid-template-rows: repeat(2, minmax(350px, auto));
     }
 
-    .topCharts .chart {
-        min-width: 0;
-    }
-
-    #barChart, #scatterPlot, #lineChart {
-        min-height: 0;
-    }
-
-    body > .chart {
-        min-height: 0;
+    .plot {
+        min-height: 190px;
     }
 }
