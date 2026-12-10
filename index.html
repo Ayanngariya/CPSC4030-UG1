@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,8 +11,16 @@
 </head>
 <body>
     <h1>Cell Behavior Dashboard</h1>
-    <p>4 cell lines | 25 recording fields | 229,890 observations | 3,230 tracks</p>
-    <p>Click a bar to filter. Darker bins contain more tracks. Click a bin, then a point, or choose a track.</p>
+
+    <p>
+        4 cell lines | 25 recording fields |
+        229,890 observations | 3,230 tracks
+    </p>
+
+    <p>
+        Click a bar to filter. Darker bins contain more tracks.
+        Click a bin, then a point, or choose a track.
+    </p>
 
     <div class="controls">
         <button id="reset" disabled>Reset</button>
@@ -22,36 +31,64 @@
     <div class="topCharts">
         <div class="chart">
             <h2>Average Displacement by Cell Line</h2>
+
             <div id="barChart"></div>
+
+            <p id="barFinding" class="finding">
+                Loading movement comparison...
+            </p>
         </div>
 
         <div class="chart">
             <h2>Track Duration vs Displacement</h2>
+
             <div class="controls">
                 <label for="fieldSelect">Field:</label>
-                <select id="fieldSelect" disabled><option value="">All fields</option></select>
+
+                <select id="fieldSelect" disabled>
+                    <option value="">All fields</option>
+                </select>
+
                 <label for="viewSelect">View:</label>
+
                 <select id="viewSelect" disabled>
                     <option value="heatmap">Heatmap</option>
                     <option value="scatter">Scatterplot</option>
                 </select>
+
                 <label for="scaleSelect">Duration:</label>
+
                 <select id="scaleSelect" disabled>
                     <option value="log">Log</option>
                     <option value="linear">Linear</option>
                 </select>
-                <button id="backToHeatmap" hidden>Back to heatmap</button>
+
+                <button id="backToHeatmap" hidden>
+                    Back to heatmap
+                </button>
             </div>
-            <div id="scatterPlot"><p>Loading tracks...</p></div>
+
+            <div id="scatterPlot">
+                <p>Loading tracks...</p>
+            </div>
+
+            <p id="densityFinding" class="finding">
+                Loading track patterns...
+            </p>
         </div>
     </div>
 
     <div class="chart">
         <h2>Selected Track Position</h2>
+
         <div class="controls">
             <label for="trackSelect">Track:</label>
-            <select id="trackSelect" disabled><option value="">Select a track</option></select>
+
+            <select id="trackSelect" disabled>
+                <option value="">Select a track</option>
+            </select>
         </div>
+
         <div id="lineChart"></div>
     </div>
 

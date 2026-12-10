@@ -1,3 +1,4 @@
+
 body {
     font-family: Arial, sans-serif;
     margin: 10px;
@@ -6,6 +7,7 @@ body {
     flex-direction: column;
     background-color: #eef2f5;
     color: #24364b;
+    min-height: 760px;
 }
 
 h1 {
@@ -23,7 +25,7 @@ p {
 .topCharts {
     display: flex;
     flex: 1.25;
-    min-height: 0;
+    min-height: 340px;
 }
 
 .chart {
@@ -81,13 +83,6 @@ select {
     margin: 1px;
 }
 
-@media (max-width: 700px), (max-height: 550px) {
-    body { height: auto; }
-    .topCharts { flex-wrap: wrap; }
-    .topCharts .chart { min-width: 270px; }
-    svg { height: auto; flex: none; }
-}
-
 button {
     font: inherit;
     margin: 0 3px;
@@ -101,4 +96,132 @@ button {
 
 svg .tick text {
     font-size: 12px;
+}
+
+/* Project purpose and design explanation */
+
+.purpose {
+    font-weight: 600;
+}
+
+.projectDetails {
+    text-align: center;
+    font-size: 13px;
+    margin: 3px 5px;
+}
+
+.projectDetails summary {
+    cursor: pointer;
+    color: #315d86;
+    font-weight: 600;
+}
+
+.detailsContent {
+    background: white;
+    border: 1px solid #d0d8e2;
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 5px;
+}
+
+.detailsContent p {
+    text-align: left;
+    margin: 5px 0;
+    line-height: 1.45;
+}
+
+/* Findings displayed below each graph */
+
+.finding {
+    background: #f1f5f8;
+    border-left: 3px solid steelblue;
+    border-radius: 3px;
+    padding: 5px 8px;
+    margin: 4px 0 0;
+    text-align: left;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #24364b;
+    flex-shrink: 0;
+}
+
+/* Selected track averages */
+
+.trackStats {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    margin: 4px 0;
+    font-size: 12px;
+    color: #24364b;
+}
+
+.trackStats strong {
+    font-size: 13px;
+}
+
+#barChart, #scatterPlot {
+    min-height: 220px;
+}
+
+#lineChart {
+    min-height: 245px;
+}
+
+body > .chart {
+    min-height: 315px;
+}
+
+body:has(.projectDetails[open]) {
+    height: auto;
+}
+
+body:has(.projectDetails[open]) svg {
+    height: auto;
+    flex: none;
+    max-height: 300px;
+}
+
+@media (max-width: 700px), (max-height: 550px) {
+    body {
+        height: auto;
+    }
+
+    .topCharts {
+        flex-wrap: wrap;
+    }
+
+    .topCharts .chart {
+        min-width: 270px;
+    }
+
+    svg {
+        height: auto;
+        flex: none;
+    }
+}
+
+@media (max-width: 700px) {
+    body {
+        height: auto;
+        min-height: 0;
+    }
+
+    .topCharts {
+        display: block;
+        min-height: 0;
+    }
+
+    .topCharts .chart {
+        min-width: 0;
+    }
+
+    #barChart, #scatterPlot, #lineChart {
+        min-height: 0;
+    }
+
+    body > .chart {
+        min-height: 0;
+    }
 }
